@@ -2,27 +2,33 @@
 
 Part of **Konochi**, a personal Omarchy plugin series by Alec Xu.
 
-**Konocap 1.2.0** shows floating-window titlebars **only on the active window**,
-sliding them out of—and back into—the window's top edge. No manual Hyprland
-configuration or system-file changes.
+**Konocap 1.3.0** manages Omarchy floating-window titlebars across three modes:
+active-window-only sliding titlebars, always-shown titlebars, or completely
+hidden titlebars—with a Bar icon and popup settings panel and no manual
+Hyprland configuration or system-file edits.
 
 ![Konocap: only the focused Alacritty window on the right has a titlebar](preview.png)
 
 ## Features
 
-- Focus-only titlebars: 180 ms reveal / 120 ms retract, with OutCubic easing.
+- Three modes from the Bar panel or IPC:
+  - **Active Window (`focus`)**: 180 ms reveal / 120 ms retract, with OutCubic easing.
+  - **Show All (`all`)**: always show titlebars on every floating window.
+  - **Hide All (`hidden`)**: hide all floating titlebars while keeping keyboard shortcuts active.
+- Left-click the Bar icon to open the settings panel (mode selector + animation durations); right-click to cycle modes.
 - Hidden bars reserve no space and accept no clicks; client geometry stays fixed.
 - Follows the theme and animation toggle; keeps dragging and window buttons.
 - Automatically builds its native extension on first enable.
 - Disabling restores stock titlebars; handles reloads, Shell restarts, and crashes.
 
 Applies to Omarchy's titlebars on **floating workspaces**, not application-drawn
-titlebars. This is a service plugin, not a Bar widget.
+titlebars.
 
 ## Install
 
 ```sh
 omarchy plugin add https://github.com/xvvhang/omarchy-konocap-plugin.git --enable
+omarchy bar put konochi.konocap --section right
 ```
 
 Tested on **Omarchy 4.6.0-1**, Hyprland **0.57.2-12**, and
@@ -35,9 +41,12 @@ unchanged. Other Hyprland versions may require source updates.
 
 ```sh
 omarchy plugin enable konochi.konocap
+omarchy bar put konochi.konocap --section right
 omarchy plugin disable konochi.konocap
 omarchy plugin update konochi.konocap
 omarchy-shell konochi.konocap status
+omarchy-shell konochi.konocap setMode hidden   # focus | all | hidden
+omarchy-shell konochi.konocap cycleMode
 ```
 
 To uninstall, disable the plugin to restore stock titlebars, then remove it:
@@ -50,9 +59,9 @@ omarchy plugin remove konochi.konocap
 Back up unpushed changes first: removal deletes the plugin checkout. Cached
 builds may remain in `~/.cache/omarchy-focus-titlebars/`.
 
-Optional: add `showDuration` and `hideDuration` to the existing `konochi.konocap`
-entry in `~/.config/omarchy/shell.json`. Values are milliseconds (0–290); restart
-the plugin to apply. Defaults need no configuration.
+Optional: settings (`mode`, `showDuration`, `hideDuration`) are saved inline in
+`~/.config/omarchy/shell.json` under the `konochi.konocap` entry. Defaults need
+no configuration.
 
 Builds and logs are cached in `~/.cache/omarchy-focus-titlebars/`. After a Hyprland
 upgrade, restart the desktop session before re-enabling the plugin.

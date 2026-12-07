@@ -1,0 +1,23 @@
+{
+  "title": "Konocap",
+  "status.active": "Active",
+  "status.building": "Building…",
+  "status.starting": "Starting…",
+  "status.error": "Error",
+  "section.mode": "Titlebar Mode",
+  "mode.focus.label": "Active Window",
+  "mode.focus.desc": "Slide titlebar in only on the focused floating window",
+  "mode.all.label": "Show All",
+  "mode.all.desc": "Always show titlebars on every floating window",
+  "mode.hidden.label": "Hide All",
+  "mode.hidden.desc": "Hide floating titlebars completely; use keyboard shortcuts",
+  "section.animation": "Animation",
+  "animation.show": "Reveal (ms)",
+  "animation.hide": "Retract (ms)",
+  "preset.instant": "Instant",
+  "preset.default": "Default",
+  "preset.smooth": "Smooth",
+  "hint.footer": "Right-click the bar icon to cycle modes.",
+  "error.save": "Could not save settings.",
+  "tooltip.format": "Konocap · %1"
+}

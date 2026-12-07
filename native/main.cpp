@@ -21,9 +21,20 @@ extern "C" {
 }
 
 namespace {
+enum class TitlebarMode { Focus, All, Hidden };
 bool active = false, syncing = false, captured = false, stockRequested = false;
+TitlebarMode currentMode = TitlebarMode::Focus;
 int ownerPid = 0, ownerFd = -1;
 wl_event_source *ownerSource = nullptr;
+
+const char *modeName(TitlebarMode mode) {
+  switch (mode) {
+    case TitlebarMode::Focus: return "focus";
+    case TitlebarMode::All: return "all";
+    case TitlebarMode::Hidden: return "hidden";
+  }
+  return "focus";
+}
 
 bool stockAvailable() {
   return Config::mgr()->getConfigValue("plugin:hyprbars:enabled").dataptr != nullptr;
@@ -78,7 +89,13 @@ void syncStock(bool force = false) {
   // Session-only state through Hyprland's public config-value API. No file,
   // load-path interception, configuration reload, or stock-plugin unload.
   *stockEnabled.ptr() = false;
-  g_pOmarchyFloatingGlobalState->config.enabled->data = stockRequested;
+  const bool wantBars = stockRequested && (currentMode != TitlebarMode::Hidden);
+  g_pOmarchyFloatingGlobalState->config.enabled->data = wantBars;
+  g_pOmarchyFloatingGlobalState->config.focusOnly->data = (currentMode != TitlebarMode::All);
+  if (!wantBars && g_pOmarchyFloatingGlobalState->topEdgeCursorOwner) {
+    g_pOmarchyFloatingGlobalState->topEdgeCursorOwner = nullptr;
+    Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_UNKNOWN);
+  }
   Animation::mgr()->addBezierWithName("focusTitlebar", {0.33, 1.0}, {0.68, 1.0});
   rebuildButtons();
   refreshDecorations();
@@ -125,6 +142,16 @@ int activateLua(lua_State *L) {
   const int pid = luaL_checkinteger(L, 1);
   const auto show = std::clamp<Config::INTEGER>(luaL_optinteger(L, 2, 180), 0, 290);
   const auto hide = std::clamp<Config::INTEGER>(luaL_optinteger(L, 3, 120), 0, 290);
+  const std::string modeArg = luaL_optstring(L, 4, "focus");
+  TitlebarMode nextMode = TitlebarMode::Focus;
+  if (modeArg == "focus")
+    nextMode = TitlebarMode::Focus;
+  else if (modeArg == "all")
+    nextMode = TitlebarMode::All;
+  else if (modeArg == "hidden")
+    nextMode = TitlebarMode::Hidden;
+  else
+    return luaL_error(L, "invalid mode");
   if (pid <= 1)
     return luaL_error(L, "invalid owner pid");
   const int fd = syscall(SYS_pidfd_open, pid, 0);
@@ -139,6 +166,7 @@ int activateLua(lua_State *L) {
     return luaL_error(L, "could not register plugin owner");
   }
   active = true;
+  currentMode = nextMode;
   g_pOmarchyFloatingGlobalState->config.focusShowDuration->data = show;
   g_pOmarchyFloatingGlobalState->config.focusHideDuration->data = hide;
   syncStock(true);
@@ -160,6 +188,8 @@ int statusLua(lua_State *L) {
   lua_setfield(L, -2, "owner");
   lua_pushboolean(L, g_pOmarchyFloatingGlobalState ? g_pOmarchyFloatingGlobalState->config.enabled->value() : false);
   lua_setfield(L, -2, "enabled");
+  lua_pushstring(L, modeName(currentMode));
+  lua_setfield(L, -2, "mode");
   return 1;
 }
 
@@ -192,6 +222,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
     throw std::runtime_error("Konocap: stock Omarchy titlebars must be loaded first");
   OMARCHY_FLOATING_PHANDLE = handle;
   active = syncing = captured = stockRequested = false;
+  currentMode = TitlebarMode::Focus;
   g_pOmarchyFloatingGlobalState = makeUnique<SOmarchyFloatingGlobalState>();
   auto &state = *g_pOmarchyFloatingGlobalState;
   auto effects = Desktop::Rule::windowEffects();
@@ -257,7 +288,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
   for (auto &window : Desktop::windowState()->windows())
     if (validMapped(window))
       newWindow(window);
-  return {"focus-titlebars", "Konocap: focus-only animated floating titlebars", "alec", "1.2.0"};
+  return {"focus-titlebars", "Konocap: focus-only animated floating titlebars", "alec", "1.3.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

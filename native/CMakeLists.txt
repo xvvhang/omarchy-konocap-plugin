@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.27)
-project(konochi-konocap VERSION 1.2.0 LANGUAGES CXX)
+project(konochi-konocap VERSION 1.3.0 LANGUAGES CXX)
 # Preserve the native library name for lifecycle/cache compatibility.
 set(CMAKE_CXX_STANDARD 23)
 add_library(focus-titlebars SHARED main.cpp barDeco.cpp BarPassElement.cpp appName.cpp decorationMode.cpp)

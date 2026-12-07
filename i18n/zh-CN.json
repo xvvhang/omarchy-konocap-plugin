@@ -1,0 +1,23 @@
+{
+  "title": "Konocap",
+  "status.active": "运行中",
+  "status.building": "构建中…",
+  "status.starting": "启动中…",
+  "status.error": "错误",
+  "section.mode": "标题栏模式",
+  "mode.focus.label": "仅当前窗口",
+  "mode.focus.desc": "仅在当前聚焦的浮动窗口滑出标题栏",
+  "mode.all.label": "全部展示",
+  "mode.all.desc": "所有浮动窗口常驻展示标题栏",
+  "mode.hidden.label": "全部隐藏",
+  "mode.hidden.desc": "隐藏所有浮动窗口标题栏，纯键盘操作",
+  "section.animation": "动画时长",
+  "animation.show": "滑入 (ms)",
+  "animation.hide": "收起 (ms)",
+  "preset.instant": "无动画",
+  "preset.default": "默认",
+  "preset.smooth": "柔和",
+  "hint.footer": "右键状态栏图标可快速循环切换模式。",
+  "error.save": "无法保存设置。",
+  "tooltip.format": "Konocap · %1"
+}

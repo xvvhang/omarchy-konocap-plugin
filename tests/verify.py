@@ -75,8 +75,8 @@ end
     def focus(address):
         ctl('dispatch', f'hl.dsp.focus({{ window = "address:{address}" }})')
 
-    def activate(pid=os.getpid(), show=180, hide=120):
-        ctl('eval', f'hl.plugin.focus_titlebars.activate({pid}, {show}, {hide})')
+    def activate(pid=os.getpid(), show=180, hide=120, mode='focus'):
+        ctl('eval', f'hl.plugin.focus_titlebars.activate({pid}, {show}, {hide}, "{mode}")')
 
     def geometry():
         return {w['address']: (w['at'], w['size']) for w in json.loads(ctl('clients', '-j'))}
@@ -216,8 +216,27 @@ end
         bw = next(w for w in json.loads(ctl('clients', '-j')) if w['address'] == b)
         pointer([f'move {bw["at"][0] + 100} {bw["at"][1] - 15}', 'wait 450', 'down', 'up', 'wait 100', 'down', 'up'])
         assert next(w for w in json.loads(ctl('clients', '-j')) if w['address'] == b)['fullscreen'] == 1
+        ctl('eval', 'hl.config({ animations = { enabled = false } })')
         ctl('dispatch', f'hl.dsp.window.fullscreen({{ mode = "maximized", action = "unset", window = "address:{b}" }})')
+        time.sleep(.2)
         print('PASS: focus-only pixels, intermediate slide frames, rapid reversal, unchanged client geometry, double click', flush=True)
+
+        activate(mode='all')
+        time.sleep(.35)
+        assert pixels(a).count(bar_pixel) >= 28 and pixels(b).count(bar_pixel) >= 28, (pixels(a).count(bar_pixel), pixels(b).count(bar_pixel))
+        assert geometry() == original_geometry
+        activate(mode='hidden')
+        time.sleep(.35)
+        assert not stock_enabled()
+        assert pixels(a).count(bar_pixel) == 0 and pixels(b).count(bar_pixel) == 0, (pixels(a).count(bar_pixel), pixels(b).count(bar_pixel))
+        assert geometry() == original_geometry
+        ctl('reload')
+        time.sleep(.2)
+        assert not stock_enabled()
+        assert pixels(a).count(bar_pixel) == 0 and pixels(b).count(bar_pixel) == 0
+        activate(mode='focus')
+        time.sleep(.35)
+        print('PASS: all-mode, hidden-mode, and reload persistence in native extension', flush=True)
 
         # A SIGKILL must restore stock without relying on Python finally/QML.
         victim = subprocess.Popen(['sleep', '180'])
@@ -259,12 +278,26 @@ end
             time.sleep(.1)
         assert not stock_enabled() and 'focus-titlebars' in names()
         status = subprocess.check_output(['qs', 'ipc', '-p', str(shell_config), 'call', 'konochi.konocap', 'status'], env=env, text=True)
-        assert json.loads(status)['state'] == 'active', status
+        parsed_status = json.loads(status)
+        assert parsed_status['state'] == 'active' and parsed_status['mode'] == 'focus', status
+        subprocess.run(['qs', 'ipc', '-p', str(shell_config), 'call', 'konochi.konocap', 'setMode', 'all'], env=env, check=True, capture_output=True)
+        time.sleep(.35)
+        assert json.loads(subprocess.check_output(['qs', 'ipc', '-p', str(shell_config), 'call', 'konochi.konocap', 'status'], env=env, text=True))['mode'] == 'all'
+        assert pixels(a).count(bar_pixel) >= 28 and pixels(b).count(bar_pixel) >= 28, (pixels(a).count(bar_pixel), pixels(b).count(bar_pixel))
+        subprocess.run(['qs', 'ipc', '-p', str(shell_config), 'call', 'konochi.konocap', 'setMode', 'hidden'], env=env, check=True, capture_output=True)
+        time.sleep(.35)
+        assert json.loads(subprocess.check_output(['qs', 'ipc', '-p', str(shell_config), 'call', 'konochi.konocap', 'status'], env=env, text=True))['mode'] == 'hidden'
+        assert pixels(a).count(bar_pixel) == 0 and pixels(b).count(bar_pixel) == 0, (pixels(a).count(bar_pixel), pixels(b).count(bar_pixel))
+        cycled = subprocess.check_output(['qs', 'ipc', '-p', str(shell_config), 'call', 'konochi.konocap', 'cycleMode'], env=env, text=True).strip()
+        assert cycled == 'all', cycled
+        time.sleep(.35)
+        assert pixels(a).count(bar_pixel) >= 28 and pixels(b).count(bar_pixel) >= 28, (pixels(a).count(bar_pixel), pixels(b).count(bar_pixel))
         subprocess.run(['qs', 'ipc', '-p', str(shell_config), 'call', 'test', 'unload'], env=env, check=True, capture_output=True)
         for _ in range(60):
             if stock_enabled() and names() == {'hyprbars'}: break
             time.sleep(.1)
         assert stock_enabled() and names() == {'hyprbars'}
+        assert pixels(a).count(bar_pixel) >= 28 and pixels(b).count(bar_pixel) >= 28
         quickshell.terminate()
         quickshell.wait(timeout=10)
         quickshell = None

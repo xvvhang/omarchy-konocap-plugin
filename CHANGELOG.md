@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.0 — 2026-12-07
+
+- Add a Bar widget (`BarWidget.qml`) and popup settings panel (`CapPanel.qml`)
+  with English and Simplified Chinese (`i18n/`) translations.
+- Support three titlebar modes across native C++, `manager.py`, `Service.qml`,
+  and IPC (`setMode`, `cycleMode`):
+  - `focus`: show only the active floating window's sliding titlebar.
+  - `all`: show titlebars on all floating windows.
+  - `hidden`: hide all floating titlebars while keeping keyboard shortcuts active.
+- Persist mode and reveal/retract animation durations inline in `shell.json`
+  (reading from `bar.layout` entries as well as `plugins[]`).
+
 ## 1.2.0 — 2026-12-07
 
 - Adapt native extension to Omarchy **4.6.0-1**, Hyprland **0.57.2-12**, and

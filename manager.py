@@ -17,6 +17,9 @@ NAME = "focus-titlebars"
 # Keep native/cache/lock identifiers stable across the branding migration.
 PLUGIN_ID = "konochi.konocap"
 LEGACY_IDS = ("xvvhang.focus-titlebars", "alec.focus-titlebars")
+MODES = ("focus", "all", "hidden")
+DEFAULT_MODE = "focus"
+BAR_SECTIONS = ("left", "centerBegin", "center", "centerEnd", "right", "tray")
 
 
 def ctl(*args: str) -> str:
@@ -42,17 +45,39 @@ def durations(settings: dict) -> tuple[int, int]:
     return bounded("showDuration", 180), bounded("hideDuration", 120)
 
 
+def normalize_mode(settings: dict) -> str:
+    value = settings.get("mode", DEFAULT_MODE)
+    if isinstance(value, str) and value in MODES:
+        return value
+    return DEFAULT_MODE
+
+
+def _find_entry(entries: object, plugin_id: str) -> dict | None:
+    if not isinstance(entries, list):
+        return None
+    return next((p for p in entries if isinstance(p, dict) and p.get("id") == plugin_id), None)
+
+
 def configured_settings() -> dict:
     config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
     try:
         document = json.loads((config_home / "omarchy/shell.json").read_text())
+        if not isinstance(document, dict):
+            return {}
+        layout = document.get("bar", {}).get("layout", {})
+        if isinstance(layout, dict):
+            for plugin_id in (PLUGIN_ID, *LEGACY_IDS):
+                for section in BAR_SECTIONS:
+                    entry = _find_entry(layout.get(section), plugin_id)
+                    if entry is not None:
+                        return entry
         entries = document.get("plugins", [])
         for plugin_id in (PLUGIN_ID, *LEGACY_IDS):
-            entry = next((p for p in entries if isinstance(p, dict) and p.get("id") == plugin_id), None)
+            entry = _find_entry(entries, plugin_id)
             if entry is not None:
                 return entry
         return {}
-    except (OSError, ValueError, TypeError):
+    except (OSError, ValueError, TypeError, AttributeError):
         return {}
 
 
@@ -87,10 +112,11 @@ def build() -> Path:
     return library
 
 
-def activate(settings: dict) -> tuple[int, int]:
+def activate(settings: dict) -> tuple[str, int, int]:
+    mode = normalize_mode(settings)
     show, hide = durations(settings)
-    ctl("eval", f"hl.plugin.focus_titlebars.activate({os.getpid()}, {show}, {hide})")
-    return show, hide
+    ctl("eval", f'hl.plugin.focus_titlebars.activate({os.getpid()}, {show}, {hide}, "{mode}")')
+    return mode, show, hide
 
 
 def previous_library(record: Path) -> Path:
@@ -123,16 +149,23 @@ def run(settings: dict) -> None:
             record.write_text(str(library))
             ctl("plugin", "load", str(library))
             loaded = True
-            show, hide = activate(settings)
-            emit("active", library=str(library), owner=os.getpid(), showDuration=show, hideDuration=hide)
+            current = dict(settings)
+            mode, show, hide = activate(current)
+            emit("active", library=str(library), owner=os.getpid(), mode=mode, showDuration=show, hideDuration=hide)
             # Quickshell owns this stdin pipe. EOF means plugin destruction or
             # shell exit; SIGTERM also reaches the same finally block.
             for line in sys.stdin:
                 if len(line) > 4096:
                     continue
-                message = json.loads(line)
-                show, hide = activate(message)
-                emit("active", library=str(library), owner=os.getpid(), showDuration=show, hideDuration=hide)
+                try:
+                    message = json.loads(line)
+                except (ValueError, TypeError):
+                    continue
+                if not isinstance(message, dict):
+                    continue
+                current.update(message)
+                mode, show, hide = activate(current)
+                emit("active", library=str(library), owner=os.getpid(), mode=mode, showDuration=show, hideDuration=hide)
         finally:
             if loaded:
                 try:
