@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 — 2026-12-07
+
+- Adapt native extension to Omarchy **4.6.0-1**, Hyprland **0.57.2-12**, and
+  `omarchy-hyprland-titlebars` **0.7.4-1**.
+- Adopt Hyprland 0.57.2 `WindowPresentation` / `CRenderContext` APIs and
+  re-sync `appName` / `decorationMode` helpers from upstream v0.7.4.
+- Support Omarchy 4.6 titlebar features: `bar_app_icon`, `hyprbars:no_bar = "csd"`,
+  backdrop blur under rounded bars, top-edge resize cursor shape, and the four
+  vector-shape buttons (`close`, `tile`, `maximize`, `minimize`).
+- Preserve full symbol isolation (`-fno-gnu-unique` and macro prefixing) and
+  vertical scissor clipping over both button backgrounds and button shapes.
+
 ## 1.1.0 — 2026-11-05
 
 - Rename Focus Titlebars to **Konocap**, part of the Konochi plugin series.

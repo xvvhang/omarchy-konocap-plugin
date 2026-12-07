@@ -32,10 +32,17 @@ hl.plugin.load("/usr/lib/omarchy-hyprland-titlebars/titlebars.so")
 if hl.plugin.hyprbars then
   hl.config({ plugin = { hyprbars = {
     enabled = true, bar_height = 30, bar_color = "rgb(24283b)", bar_color_inactive = "rgb(24283b)", col = { text = "rgb(c0caf5)" },
-    bar_text_align = "left", bar_text_size = 12, bar_part_of_window = true, bar_precedence_over_border = true,
+    bar_text_align = "left", bar_text_size = 12, bar_title_enabled = false, bar_app_icon = true, bar_padding = 10, bar_button_padding = 8, bar_part_of_window = true, bar_precedence_over_border = true,
     on_double_click = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle", window = "address:%WINDOW%" })']],
   } } })
-  hl.plugin.hyprbars.add_button({ bg_color = "rgb(24283b)", fg_color = "rgb(c0caf5)", size = 20, icon = "×", action = [[hyprctl dispatch 'hl.dsp.window.close({ window = "address:%WINDOW%" })']] })
+  for _, button in ipairs({
+    { icon = "×", shape = "close", action = [[hyprctl dispatch 'hl.dsp.window.close({ window = "address:%WINDOW%" })']] },
+    { icon = "◫", shape = "tile", action = [[omarchy-hyprland-window-tile %WINDOW%]] },
+    { icon = "□", shape = "maximize", action = [[hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle", window = "address:%WINDOW%" })']] },
+    { icon = "−", shape = "minimize", action = [[omarchy-hyprland-window-minimize %WINDOW%]] },
+  }) do
+    hl.plugin.hyprbars.add_button({ bg_color = "rgba(00000000)", fg_color = "rgb(c0caf5)", size = 20, icon = button.icon, shape = button.shape, action = button.action })
+  end
 end
 ''')
     original_config = config.read_bytes()

@@ -1,11 +1,14 @@
 #include "barDeco.hpp"
+#include "appName.hpp"
 #include <hyprland/src/Compositor.hpp>
 #include <hyprland/src/config/ConfigManager.hpp>
 #include <hyprland/src/animation/AnimationManager.hpp>
-#include <hyprland/src/desktop/view/Window.hpp>
+#include <hyprland/src/desktop/view/window/Window.hpp>
+#include <hyprland/src/desktop/view/window/WindowPresentation.hpp>
 #include <hyprland/src/desktop/state/WindowState.hpp>
 #include <hyprland/src/desktop/rule/windowRule/WindowRuleEffectContainer.hpp>
 #include <hyprland/src/event/EventBus.hpp>
+#include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
 #include <hyprland/src/render/Renderer.hpp>
 #include <hyprland/src/state/MonitorState.hpp>
 #include <sys/syscall.h>
@@ -27,18 +30,23 @@ bool stockAvailable() {
 }
 
 void refreshDecorations() {
-  for (auto &bar : g_pOmarchyFloatingGlobalState->bars) {
-    if (!bar) continue;
+  if (!g_pOmarchyFloatingGlobalState)
+    return;
+  for (auto &b : g_pOmarchyFloatingGlobalState->bars) {
+    const auto bar = b.lock();
+    if (!bar)
+      continue;
     bar->updateRules();
     bar->onConfigReloaded();
   }
   // Reposition BOTH decorations: stock must give back its space immediately,
   // and on release the focus bar must give that space back to stock.
   for (auto &window : Desktop::windowState()->windows()) {
-    if (!validMapped(window)) continue;
-    for (auto &decoration : window->m_windowDecorations)
+    if (!validMapped(window))
+      continue;
+    for (auto &decoration : window->presentation().decorations())
       g_pDecorationPositioner->repositionDeco(decoration.get());
-    window->updateWindowDecos();
+    window->presentation().updateDecorations();
     g_pHyprRenderer->damageWindow(window);
   }
   for (auto &monitor : State::monitorState()->monitors())
@@ -47,21 +55,25 @@ void refreshDecorations() {
 
 void rebuildButtons() {
   const auto &config = g_pOmarchyFloatingGlobalState->config;
-  const CHyprColor background{static_cast<uint64_t>(config.barColor->value())};
+  const CHyprColor background{0.0, 0.0, 0.0, 0.0};
   const CHyprColor foreground{static_cast<uint64_t>(config.textColor->value())};
   g_pOmarchyFloatingGlobalState->buttons = {
-    {"hyprctl dispatch 'hl.dsp.window.close({ window = \"address:%WINDOW%\" })'", true, foreground, background, 20, "×"},
-    {"hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", window = \"address:%WINDOW%\" })'", true, foreground, background, 20, "□"},
-    {"omarchy-hyprland-window-minimize %WINDOW%", true, foreground, background, 20, "−"},
+    {"hyprctl dispatch 'hl.dsp.window.close({ window = \"address:%WINDOW%\" })'", true, foreground, background, 20, "×", "close"},
+    {"omarchy-hyprland-window-tile %WINDOW%", true, foreground, background, 20, "◫", "tile"},
+    {"hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", window = \"address:%WINDOW%\" })'", true, foreground, background, 20, "□", "maximize"},
+    {"omarchy-hyprland-window-minimize %WINDOW%", true, foreground, background, 20, "−", "minimize"},
   };
 }
 
 void syncStock(bool force = false) {
-  if (!active || syncing || !stockAvailable()) return;
+  if (!g_pOmarchyFloatingGlobalState || !active || syncing || !stockAvailable())
+    return;
   CConfigValue<Config::BOOL> stockEnabled("plugin:hyprbars:enabled");
-  if (!force && captured && !*stockEnabled) return;
+  if (!force && captured && !*stockEnabled)
+    return;
   syncing = true;
-  if (!captured || *stockEnabled) stockRequested = *stockEnabled;
+  if (!captured || *stockEnabled)
+    stockRequested = *stockEnabled;
   captured = true;
   // Session-only state through Hyprland's public config-value API. No file,
   // load-path interception, configuration reload, or stock-plugin unload.
@@ -74,18 +86,26 @@ void syncStock(bool force = false) {
 }
 
 void clearOwner() {
-  if (ownerSource) wl_event_source_remove(ownerSource);
+  if (ownerSource)
+    wl_event_source_remove(ownerSource);
   ownerSource = nullptr;
-  if (ownerFd >= 0) close(ownerFd);
+  if (ownerFd >= 0)
+    close(ownerFd);
   ownerFd = -1;
   ownerPid = 0;
 }
 
 void deactivate() {
   clearOwner();
-  if (!active) return;
+  if (g_pOmarchyFloatingGlobalState && g_pOmarchyFloatingGlobalState->topEdgeCursorOwner) {
+    g_pOmarchyFloatingGlobalState->topEdgeCursorOwner = nullptr;
+    Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_UNKNOWN);
+  }
+  if (!active)
+    return;
   active = false;
-  g_pOmarchyFloatingGlobalState->config.enabled->data = false;
+  if (g_pOmarchyFloatingGlobalState)
+    g_pOmarchyFloatingGlobalState->config.enabled->data = false;
   if (captured && stockAvailable()) {
     CConfigValue<Config::BOOL> stockEnabled("plugin:hyprbars:enabled");
     *stockEnabled.ptr() = stockRequested;
@@ -105,9 +125,11 @@ int activateLua(lua_State *L) {
   const int pid = luaL_checkinteger(L, 1);
   const auto show = std::clamp<Config::INTEGER>(luaL_optinteger(L, 2, 180), 0, 290);
   const auto hide = std::clamp<Config::INTEGER>(luaL_optinteger(L, 3, 120), 0, 290);
-  if (pid <= 1) return luaL_error(L, "invalid owner pid");
+  if (pid <= 1)
+    return luaL_error(L, "invalid owner pid");
   const int fd = syscall(SYS_pidfd_open, pid, 0);
-  if (fd < 0) return luaL_error(L, "could not monitor plugin owner");
+  if (fd < 0)
+    return luaL_error(L, "could not monitor plugin owner");
   clearOwner();
   ownerFd = fd;
   ownerPid = pid;
@@ -125,15 +147,19 @@ int activateLua(lua_State *L) {
 
 int deactivateLua(lua_State *L) {
   const int pid = luaL_checkinteger(L, 1);
-  if (pid == ownerPid) deactivate();
+  if (pid == ownerPid)
+    deactivate();
   return 0;
 }
 
 int statusLua(lua_State *L) {
   lua_newtable(L);
-  lua_pushboolean(L, active); lua_setfield(L, -2, "active");
-  lua_pushinteger(L, ownerPid); lua_setfield(L, -2, "owner");
-  lua_pushboolean(L, g_pOmarchyFloatingGlobalState->config.enabled->value()); lua_setfield(L, -2, "enabled");
+  lua_pushboolean(L, active);
+  lua_setfield(L, -2, "active");
+  lua_pushinteger(L, ownerPid);
+  lua_setfield(L, -2, "owner");
+  lua_pushboolean(L, g_pOmarchyFloatingGlobalState ? g_pOmarchyFloatingGlobalState->config.enabled->value() : false);
+  lua_setfield(L, -2, "enabled");
   return 1;
 }
 
@@ -145,10 +171,12 @@ template <typename T, typename V> auto stockValue(const char *name, V fallback) 
 }
 
 void newWindow(PHLWINDOW window) {
+  if (!g_pOmarchyFloatingGlobalState)
+    return;
   syncStock();
-  if (window->m_X11DoesntWantBorders) return;
-  if (std::ranges::any_of(window->m_windowDecorations, [](const auto &d) { return d->getDisplayName() == "FocusTitlebar"; })) return;
-  auto bar = makeUnique<COmarchyFloatingHyprBar>(window);
+  if (std::ranges::any_of(window->presentation().decorations(), [](const auto &d) { return d->getDisplayName() == "FocusTitlebar"; }))
+    return;
+  auto bar = makeShared<COmarchyFloatingHyprBar>(window);
   g_pOmarchyFloatingGlobalState->bars.emplace_back(bar);
   bar->m_self = bar;
   HyprlandAPI::addWindowDecoration(OMARCHY_FLOATING_PHANDLE, window, std::move(bar));
@@ -186,6 +214,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
   c.buttonBorderSize = stockValue<CIntValue>("plugin:hyprbars:button_border_size", 0);
   c.barBlur = stockValue<CBoolValue>("plugin:hyprbars:bar_blur", false);
   c.barTitleEnabled = stockValue<CBoolValue>("plugin:hyprbars:bar_title_enabled", true);
+  c.barAppIcon = stockValue<CBoolValue>("plugin:hyprbars:bar_app_icon", false);
   c.barPartOfWindow = stockValue<CBoolValue>("plugin:hyprbars:bar_part_of_window", true);
   c.barPrecedenceOverBorder = stockValue<CBoolValue>("plugin:hyprbars:bar_precedence_over_border", true);
   c.iconOnHover = stockValue<CBoolValue>("plugin:hyprbars:icon_on_hover", false);
@@ -203,23 +232,53 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
   HyprlandAPI::addLuaFunction(handle, "focus_titlebars", "activate", activateLua);
   HyprlandAPI::addLuaFunction(handle, "focus_titlebars", "deactivate", deactivateLua);
   HyprlandAPI::addLuaFunction(handle, "focus_titlebars", "status", statusLua);
-  static auto opened = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { newWindow(w); });
-  static auto rules = Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW w) {
+
+  state.listeners.windowOpen = Event::bus()->m_events.window.open.listen([](PHLWINDOW w) { newWindow(w); });
+  state.listeners.windowUpdateRules = Event::bus()->m_events.window.updateRules.listen([](PHLWINDOW w) {
+    if (!g_pOmarchyFloatingGlobalState)
+      return;
     syncStock();
-    for (auto &bar : g_pOmarchyFloatingGlobalState->bars)
-      if (bar && bar->getOwner() == w) { bar->updateRules(); w->updateWindowDecos(); break; }
+    for (auto &b : g_pOmarchyFloatingGlobalState->bars) {
+      const auto bar = b.lock();
+      if (!bar || bar->getOwner() != w)
+        continue;
+      bar->updateRules();
+      w->updateWindowData();
+      break;
+    }
   });
-  static auto pre = Event::bus()->m_events.config.preReload.listen([] { captured = false; });
-  static auto reloaded = Event::bus()->m_events.config.reloaded.listen([] { syncStock(true); });
-  static auto properties = Event::bus()->m_events.config.props_refreshed.listen([](bool) { syncStock(true); });
+  state.listeners.preConfigReload = Event::bus()->m_events.config.preReload.listen([] {
+    captured = false;
+    omarchyAppCacheInvalidate();
+  });
+  state.listeners.configReloaded = Event::bus()->m_events.config.reloaded.listen([] { syncStock(true); });
+  state.listeners.configPropsRefreshed = Event::bus()->m_events.config.props_refreshed.listen([](bool) { syncStock(true); });
+
   for (auto &window : Desktop::windowState()->windows())
-    if (validMapped(window)) newWindow(window);
-  return {"focus-titlebars", "Konocap: focus-only animated floating titlebars", "alec", "1.1.0"};
+    if (validMapped(window))
+      newWindow(window);
+  return {"focus-titlebars", "Konocap: focus-only animated floating titlebars", "alec", "1.2.0"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {
+  if (!g_pOmarchyFloatingGlobalState)
+    return;
   deactivate();
-  g_pHyprRenderer->m_renderPass.removeAllOfType("CFocusTitlebarPassElement");
+  g_pOmarchyFloatingGlobalState->listeners = {};
+
+  const auto existingBars = g_pOmarchyFloatingGlobalState->bars;
+  for (auto &b : existingBars) {
+    if (const auto bar = b.lock())
+      HyprlandAPI::removeWindowDecoration(OMARCHY_FLOATING_PHANDLE, bar.get());
+  }
+
+  for (auto &m : State::monitorState()->monitors())
+    m->m_scheduledRecalc = true;
+
+  if (g_pHyprRenderer)
+    g_pHyprRenderer->context().m_pass.removeAllOfType("CFocusTitlebarPassElement");
+
   // Stock owns its options, Lua functions, rules, buttons, and .so. Leave all
   // of those intact so disabling this service immediately restores stock.
+  g_pOmarchyFloatingGlobalState.reset();
 }

@@ -2,7 +2,7 @@
 
 Part of **Konochi**, a personal Omarchy plugin series by Alec Xu.
 
-**Konocap 1.1.0** shows floating-window titlebars **only on the active window**,
+**Konocap 1.2.0** shows floating-window titlebars **only on the active window**,
 sliding them out of—and back into—the window's top edge. No manual Hyprland
 configuration or system-file changes.
 
@@ -25,9 +25,9 @@ titlebars. This is a service plugin, not a Bar widget.
 omarchy plugin add https://github.com/xvvhang/omarchy-konocap-plugin.git --enable
 ```
 
-Tested on **Omarchy 4.5.0-3 stable**, Hyprland **0.56.2-4**, and
-`omarchy-hyprland-titlebars` **0.2.2-2**. Requires Python 3.9+, CMake 3.27+,
-a C++23 compiler, pkg-config, and Hyprland's development dependencies.
+Tested on **Omarchy 4.6.0-1**, Hyprland **0.57.2-12**, and
+`omarchy-hyprland-titlebars` **0.7.4-1**. Requires Python 3.9+, CMake 3.27+,
+a C++23 compiler, pkg-config, `hyprgraphics`, and Hyprland's development dependencies.
 Dependencies are not installed automatically; build failures leave stock bars
 unchanged. Other Hyprland versions may require source updates.
 
@@ -74,5 +74,5 @@ See [CHANGELOG.md](CHANGELOG.md) for release history.
 
 Integration code: [MIT](LICENSE). Native rendering derives from
 [omarchy-hyprland-titlebars](https://github.com/omacom/omarchy-hyprland-titlebars)
-v0.2.2; original [BSD-3-Clause](native/LICENSE) and [MIT](native/LICENSE.MIT)
+v0.7.4; original [BSD-3-Clause](native/LICENSE) and [MIT](native/LICENSE.MIT)
 notices are retained.
