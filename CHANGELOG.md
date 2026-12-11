@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 — 2026-12-11
+
+- Keep the Bar widget icon fixed (`md-dock_top`) without switching glyphs or
+  dimming when changing titlebar modes; left-clicking opens the settings panel.
+
 ## 1.3.0 — 2026-12-07
 
 - Add a Bar widget (`BarWidget.qml`) and popup settings panel (`CapPanel.qml`)

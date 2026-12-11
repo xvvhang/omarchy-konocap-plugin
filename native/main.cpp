@@ -288,7 +288,7 @@ APICALL EXPORT PLUGIN_DESCRIPTION_INFO PLUGIN_INIT(HANDLE handle) {
   for (auto &window : Desktop::windowState()->windows())
     if (validMapped(window))
       newWindow(window);
-  return {"focus-titlebars", "Konocap: focus-only animated floating titlebars", "alec", "1.3.0"};
+  return {"focus-titlebars", "Konocap: focus-only animated floating titlebars", "alec", "1.3.1"};
 }
 
 APICALL EXPORT void PLUGIN_EXIT() {

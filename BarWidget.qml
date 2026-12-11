@@ -30,11 +30,7 @@ BarWidget {
     : effectiveMode === "hidden"
       ? strings.t("mode.hidden.label")
       : strings.t("mode.focus.label")
-  readonly property string modeGlyph: effectiveMode === "all"
-    ? String.fromCodePoint(0xf06fc)
-    : effectiveMode === "hidden"
-      ? String.fromCodePoint(0xf0b76)
-      : String.fromCodePoint(0xf1513)
+  readonly property string barGlyph: String.fromCodePoint(0xf1513)
 
   readonly property bool opened: panel.opened
   readonly property bool popoutSwitchClosing: panel.popoutSwitchClosing
@@ -55,8 +51,7 @@ BarWidget {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.modeGlyph
-    dimmed: root.effectiveMode === "hidden"
+    text: root.barGlyph
     active: root.serviceState && root.serviceState.state === "error"
     tooltipText: strings.t("tooltip.format").arg(root.modeLabel)
     onPressed: function(mouseButton) {

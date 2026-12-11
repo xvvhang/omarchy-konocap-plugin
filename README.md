@@ -2,7 +2,7 @@
 
 Part of **Konochi**, a personal Omarchy plugin series by Alec Xu.
 
-**Konocap 1.3.0** manages Omarchy floating-window titlebars across three modes:
+**Konocap 1.3.1** manages Omarchy floating-window titlebars across three modes:
 active-window-only sliding titlebars, always-shown titlebars, or completely
 hidden titlebars—with a Bar icon and popup settings panel and no manual
 Hyprland configuration or system-file edits.

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "konochi.konocap",
   "name": "Konocap",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "author": "alec",
   "license": "BSD-3-Clause AND MIT",
   "description": "A focus-aware cap for floating windows: sliding titlebars with a bar mode switcher, managed entirely by Omarchy with no Hyprland config edits.",
